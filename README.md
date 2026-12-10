@@ -1,0 +1,76 @@
+# Branchcheck
+
+Early integration checks for parallel coding agents. Catch branches that pass alone and fail together, before they reach the merge queue.
+
+Three commands, no runtime dependencies, no model API. Agents keep working on their own branches. Branchcheck watches committed snapshots, selects potentially interacting pairs, merges them into temporary snapshots, runs your checks, and returns JSON feedback.
+
+## Try the demo
+
+Requires Python 3.11+ and Git 2.38+ with `merge-tree --write-tree --merge-base` support.
+
+```sh
+python demo.py
+python -m unittest -v
+```
+
+The demo creates a disposable repository with three branches. One changes an API's end-of-pagination value from `None` to an empty string. Another changes the client to check `is not None`. Both branches pass their own tests. Their clean Git merge fails the pagination contract. A third branch changes an unrelated module.
+
+The demo runs dependency selection and all-pairs checking. Inspect `summary` for measured test time, selected pairs and snapshot runs. This fixture demonstrates the failure mechanism, not a benchmark claim about production savings.
+
+## Use with existing agents
+
+```sh
+python -m pip install -e .
+
+branchcheck plan --repo /path/to/project --base main --refs agent/api agent/client agent/docs
+
+branchcheck check --repo /path/to/project --base main --refs agent/api agent/client --output reports/check.json --command python -m unittest discover -v
+
+branchcheck watch --repo /path/to/project --base main --refs agent/api agent/client --interval 10 --output reports/latest.json --command python -m unittest discover -v
+```
+
+Put `--command` last. Everything after it is the executable and its arguments, passed without shell interpolation. For shell syntax, explicitly use your shell as the executable. The executable must be available on PATH or supplied as an absolute path.
+
+Connect Pi, FreeHand, Claude Code or another worker by giving each a branch and asking it to commit meaningful checkpoints. `watch` polls the refs. Each result records the exact base/head hashes, merged tree, selection reasons, exit codes, timings and bounded command output. A worker or coordinator can read the report as tool feedback. Branchcheck does not launch workers itself.
+
+## Selection and execution
+
+1. Resolve every ref once per poll and require the base to be an ancestor of each head.
+2. Build a union of Python import graphs from the base and branch snapshots.
+3. Select pairs with overlapping files or transitive import dependencies between their changes. Non-Python changes and recognized dynamic imports or parse failures conservatively select pairs.
+4. Run the base and individual branches, caching identical snapshots within that check.
+5. Use Git's three-way merge against the explicit base, export its tree into a fresh directory, and execute the check there. The working checkout and branch pointers are untouched. Git may write merge objects to its object database.
+
+`--policy all` selects every pair for comparison. Both policies execute the full supplied check command. This version selects branch pairs, not individual tests.
+
+## Reading feedback
+
+| Status | Meaning |
+| --- | --- |
+| `integration_regression` | Base and both individual branches passed, combined snapshot failed |
+| `passed` | All four snapshots passed the supplied command |
+| `inconclusive` | A prerequisite snapshot failed or timed out |
+| `merge_conflict` | Git could not combine the branches |
+| `merge_error` | Git could not execute the merge operation |
+| `timeout` | Combined check exceeded its deadline |
+| `skipped` | Selector found no reason to check the pair |
+
+`check` exits 0 when all selected pairs pass, 1 for any non-passing selected pair, and 2 for configuration/tool errors. `watch` continues until interrupted and emits a JSON document on each observed plan change. Output files contain the latest completed report.
+
+## Scope
+
+This is an experimental pre-merge verifier. Static imports are an approximation. Plugins, reflection, shared databases, runtime wiring and three-way interactions can escape pair selection. A skipped pair has not been proven compatible. Full integration CI is still needed. The current graph assumes conventional Python modules, optionally under `src/`.
+
+Only committed tracked files are exported. Submodules, Git LFS materialization, executable file modes, symlinks and external services are not recreated by the ZIP snapshot exporter. Check environments must already have dependencies installed. Test commands execute with your user permissions and network access; snapshots are workspace isolation, not a security sandbox. Use trusted repositories and an external container/VM when appropriate. A timeout stops the direct command; arbitrary child-process trees are not yet supervised.
+
+Results and timing are experimental. No performance or novelty claim is made. The project borrows the small CLI surface of Pi, isolated execution and merge verification from Gas Town, and task orchestration concepts from Symphony.
+
+## Files
+
+- `branchcheck.py` — selection, immutable snapshot checks, CLI and polling
+- `demo.py` — reproducible multi-branch pagination scenario
+- `test_branchcheck.py` — regression, baseline, timeout, merge and CLI checks
+
+MIT licensed.
+
+`docs/ci.example.yml` is a GitHub Actions template for Linux and Windows. To enable it, copy it to `.github/workflows/ci.yml` using a credential with workflow write permission. Automated hosted CI is not enabled in this initial release.
