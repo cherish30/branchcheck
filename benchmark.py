@@ -9,6 +9,32 @@ import time
 from pathlib import Path
 
 from branchcheck import check_plan, make_plan
+from demo import seed
+
+
+def cache_audit():
+    """Compare cold checks with persisted checks across a real branch update."""
+    with tempfile.TemporaryDirectory(prefix="branchcheck-cache-audit-") as directory:
+        repo = Path(directory) / "repo"
+        repo.mkdir()
+        seed(repo)
+        rows = []
+        refs = ["agent-api", "agent-client", "agent-unrelated"]
+        command = [sys.executable, "-m", "unittest", "discover", "-v"]
+        for checkpoint in range(3):
+            if checkpoint == 1:
+                subprocess.run(["git", "-C", str(repo), "checkout", "agent-api"], check=True, capture_output=True)
+                (repo / "api.py").write_text("def cursor():\n    return ''  # updated checkpoint\n", encoding="utf-8")
+                subprocess.run(["git", "-C", str(repo), "commit", "-qam", "checkpoint"], check=True, capture_output=True)
+            plan = make_plan(repo, "main", refs, "dependency")
+            cold = check_plan(repo, plan, command, 30)
+            warm = check_plan(repo, make_plan(repo, "main", refs, "dependency"), command, 30,
+                              Path(directory) / "cache", "fixture-environment-v1")
+            if [p["status"] for p in cold["pairs"]] != [p["status"] for p in warm["pairs"]]:
+                raise RuntimeError("Cached results disagree with fresh execution")
+            rows.append({"checkpoint": checkpoint, "heads": plan["heads"],
+                         "cold": cold["summary"], "cached": warm["summary"]})
+        return {"kind": "synthetic checkpoint cache audit", "rows": rows}
 
 
 def cases():
@@ -46,7 +72,7 @@ def cases():
     independent = {**shared, "service.py": "def valid():\n    return True\n"}
     yield "independent", independent, {"left.py": "VALUE = 1\n"}, {"right.py": "VALUE = 1\n"}, False
     opaque = {**shared, "service.py": "loader = __import__\ndef valid():\n    return loader('left').VALUE + loader('right').VALUE <= 1\n"}
-    yield "aliased-runtime-import-known-limit", opaque, {"left.py": "VALUE = 1\n"}, {"right.py": "VALUE = 1\n"}, True
+    yield "aliased-runtime-import", opaque, {"left.py": "VALUE = 1\n"}, {"right.py": "VALUE = 1\n"}, False
 
 
 def seed_case(repo, initial, a, b):
@@ -112,10 +138,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--repeats", type=int, default=1)
     parser.add_argument("--output", type=Path, default=Path("reports/benchmark.json"))
+    parser.add_argument("--cache-audit", action="store_true")
     args = parser.parse_args()
     if args.repeats < 1:
         parser.error("repeats must be positive")
-    result = run_benchmark(args.repeats)
+    result = cache_audit() if args.cache_audit else run_benchmark(args.repeats)
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
-    print(json.dumps(result["totals"], indent=2))
+    print(json.dumps(result.get("totals", result), indent=2))

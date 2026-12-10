@@ -1,5 +1,17 @@
 # Evaluation, 2026-12-11
 
+## Current iteration: conservative import handling and persistent reuse
+
+Twelve regression tests and the demo passed. The eight synthetic selector scenarios ran twice each. All 14 regression occurrences were found, with zero observed misses. Selection checked 24 of 48 pairs and executed 74 instead of 112 snapshots (33.9% fewer executions). The earlier aliased `__import__` case is now conservatively selected by detecting references to dynamic-loading primitives, including references assigned to variables. This improves fixture recall at the cost of checking more pairs. Arbitrary indirect loading, hidden configuration and higher-order interactions remain outside the completeness guarantee.
+
+Raw selector data is in `benchmark-v3-results.json`. One exhaustive run had an extreme 909.718-second wall-time outlier during a host/tool interruption. The cause of the full delay was not isolated. The timings are preserved for audit and must not be used as speedup evidence. Execution counts and asserted fixture verdicts are still available.
+
+The checkpoint cache audit compares three fresh checks against three checks using an opt-in persistent cache. The middle checkpoint commits a change to one agent branch; the last repeats it. Fresh runs execute 4+4+4 snapshots. Cached runs execute 4+2+1 snapshots, with 0+2+3 cache hits. All pair verdicts match. Thus this fixture saves 5 of 12 executions (41.7%). The failing combined snapshot is re-executed each time. See `cache-audit.json` and reproduce with `python benchmark.py --cache-audit`.
+
+Cache tests also cover command changes, environment-tag changes, new branch trees and corrupt files. Environment tags must be updated for external state and dependency changes; cached passes are unsuitable for flaky or time-dependent checks. No live-agent or real-history evaluation was added in this iteration.
+
+## Previous iteration, retained for comparison
+
 Synthetic fixture audit on Windows, Python 3.12.6. No live agents or real Git history were used.
 
 Run `python benchmark.py --repeats 2` to reproduce. Full local evidence is in `reports/benchmark.json`; the compact measured data is in `docs/benchmark-results.json`.

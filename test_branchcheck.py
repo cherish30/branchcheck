@@ -80,6 +80,40 @@ class IntegrationTests(unittest.TestCase):
         result = run_snapshot(self.repo, "main", [str(self.repo / "missing-command")], 20)
         self.assertEqual(result["state"], "execution_error")
 
+    def test_cache_reuses_only_passes_and_invalidates_environment(self):
+        plan = make_plan(self.repo, "main", self.refs, "dependency")
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            first = check_plan(self.repo, plan, self.command, 20, cache, "env-1")
+            second = check_plan(self.repo, plan, self.command, 20, cache, "env-1")
+            self.assertEqual(first["summary"]["snapshot_runs"], 4)
+            self.assertEqual(second["summary"]["cache_hits"], 3)
+            self.assertEqual(second["summary"]["snapshot_runs"], 1)
+            self.assertEqual(second["pairs"][0]["status"], "integration_regression")
+            changed = check_plan(self.repo, plan, self.command, 20, cache, "env-2")
+            self.assertEqual(changed["summary"]["cache_hits"], 0)
+            for path in cache.glob("*.json"):
+                path.write_text("broken", encoding="utf-8")
+            repaired = check_plan(self.repo, plan, self.command, 20, cache, "env-2")
+            self.assertEqual(repaired["summary"]["cache_hits"], 0)
+
+    def test_cache_invalidates_command_and_head(self):
+        plan = make_plan(self.repo, "main", self.refs, "dependency")
+        with tempfile.TemporaryDirectory() as directory:
+            cache = Path(directory)
+            check_plan(self.repo, plan, self.command, 20, cache, "env")
+            command = [sys.executable, "-c", "print('different command')"]
+            changed = check_plan(self.repo, plan, command, 20, cache, "env")
+            self.assertEqual(changed["summary"]["cache_hits"], 0)
+            git(self.repo, "checkout", "agent-api")
+            (self.repo / "api.py").write_text("def cursor():\n    return ''  # checkpoint\n", encoding="utf-8")
+            git(self.repo, "add", "api.py")
+            git(self.repo, "commit", "-qm", "New checkpoint")
+            new_plan = make_plan(self.repo, "main", self.refs, "dependency")
+            report = check_plan(self.repo, new_plan, self.command, 20, cache, "env")
+            self.assertEqual(report["summary"]["cache_hits"], 2)
+            self.assertEqual(report["summary"]["snapshot_runs"], 2)
+
     def test_watch_ignores_planning_time(self):
         plans = [{"base": "fixed", "heads": {}, "pairs": [], "planning_seconds": n} for n in (1, 2)]
         output = io.StringIO()

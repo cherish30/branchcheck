@@ -58,15 +58,31 @@ Connect Pi, FreeHand, Claude Code or another worker by giving each a branch and 
 
 `check` exits 0 when the base and all selected pairs pass, 1 for a failed base or any non-passing selected pair, and 2 for configuration/tool errors. A missing executable is recorded as an execution error, not a test failure. `watch` continues until interrupted and emits a JSON document on each observed plan change. Report files are atomically replaced with the latest completed report.
 
+## Reuse successful checks across checkpoints
+
+```sh
+branchcheck watch --repo /path/to/project --base main --refs agent/api agent/client --cache /path/to/trusted-cache --cache-tag python312-lock-v1 --command python -m unittest discover -v
+```
+
+Persistent caching is opt-in. Only successful checks are saved. Failures and timeouts run again. Keys include repository path, exact Git tree, command, timeout, environment-variable digest, Python version, runner implementation and your environment tag. Unchanged snapshots can be reused when other branches advance. Reports distinguish `cache_hits` from actual `snapshot_runs`; cached checks contribute zero to current test time and retain `source_seconds`.
+
+Change `--cache-tag` when installed dependencies, interpreter binaries, external services or other untracked inputs change. Use fresh execution for flaky tests or time-dependent checks. Environment values are hashed, not stored, but test output may contain sensitive content, so keep caches private and trusted. To force fresh checks, omit `--cache`. Corrupt entries are ignored and replaced after successful execution. Cache retention is caller-managed.
+
+```sh
+python benchmark.py --cache-audit --output reports/cache-audit.json
+```
+
+This compares fresh and cached validation over three checkpoints, including a real branch update. Every checkpoint must retain the same pair verdicts.
+
 ## Selector audit
 
 ```sh
 python benchmark.py --repeats 2 --output reports/benchmark.json
 ```
 
-Eight reproducible synthetic scenarios compare selection against exhaustive pair checking. They cover direct/transitive/relative imports, shared consumers, configuration changes, recognized dynamic imports, independent changes, and one intentionally unrecognized aliased dynamic import. Each case has three agent branches. Exhaustive checks establish the expected integration regressions, while selective checks measure misses, selected pairs, snapshot executions, and wall time including planning. Policy order alternates between repetitions. Full reports include immutable Git identities and command evidence.
+Eight reproducible synthetic scenarios compare selection against exhaustive pair checking. They cover direct/transitive/relative imports, shared consumers, configuration changes, dynamic imports including aliases, and independent changes. Each case has three agent branches. Exhaustive checks establish the expected integration regressions, while selective checks measure misses, selected pairs, snapshot executions, and wall time including planning. Policy order alternates between repetitions. Full reports include immutable Git identities and command evidence.
 
-The aliased dynamic-import case intentionally exposes a selector miss. Passing this audit means observed results match the fixture expectations, including that limitation. It does not mean the selector is complete. The audit uses no real repository history and no live coding agents. Two repetitions are a smoke evaluation, not statistically stable performance evidence. See `docs/evaluation.md` for measured results.
+The aliased dynamic-import case exposed a miss in the first selector audit and now triggers conservative checks. Passing this suite does not establish selector completeness. The audit uses no real repository history and no live coding agents. Two repetitions are a smoke evaluation, not statistically stable performance evidence. See `docs/evaluation.md` for measured results.
 
 ## Scope
 

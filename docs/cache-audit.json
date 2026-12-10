@@ -1,0 +1,83 @@
+{
+  "kind": "synthetic checkpoint cache audit",
+  "rows": [
+    {
+      "checkpoint": 0,
+      "heads": {
+        "agent-api": "6fec4b10b1d52ae9ff8e8146bb9528366d4aaf02",
+        "agent-client": "b412aeb958222eb1f59c3df89e21226b3068e7fe",
+        "agent-unrelated": "d24e415aa26e0f56737f1ac96f9f2b0488bdf8d8"
+      },
+      "cold": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "cache_hits": 0,
+        "baseline_state": "passed",
+        "execution_seconds": 1.391,
+        "test_seconds": 1.297
+      },
+      "cached": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "cache_hits": 0,
+        "baseline_state": "passed",
+        "execution_seconds": 1.578,
+        "test_seconds": 1.233
+      }
+    },
+    {
+      "checkpoint": 1,
+      "heads": {
+        "agent-api": "63cce84d02288736c414d1d7b57d06e34dc7141e",
+        "agent-client": "b412aeb958222eb1f59c3df89e21226b3068e7fe",
+        "agent-unrelated": "d24e415aa26e0f56737f1ac96f9f2b0488bdf8d8"
+      },
+      "cold": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "cache_hits": 0,
+        "baseline_state": "passed",
+        "execution_seconds": 1.344,
+        "test_seconds": 1.266
+      },
+      "cached": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 2,
+        "cache_hits": 2,
+        "baseline_state": "passed",
+        "execution_seconds": 0.922,
+        "test_seconds": 0.562
+      }
+    },
+    {
+      "checkpoint": 2,
+      "heads": {
+        "agent-api": "63cce84d02288736c414d1d7b57d06e34dc7141e",
+        "agent-client": "b412aeb958222eb1f59c3df89e21226b3068e7fe",
+        "agent-unrelated": "d24e415aa26e0f56737f1ac96f9f2b0488bdf8d8"
+      },
+      "cold": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "cache_hits": 0,
+        "baseline_state": "passed",
+        "execution_seconds": 1.25,
+        "test_seconds": 1.172
+      },
+      "cached": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 1,
+        "cache_hits": 3,
+        "baseline_state": "passed",
+        "execution_seconds": 0.625,
+        "test_seconds": 0.328
+      }
+    }
+  ]
+}

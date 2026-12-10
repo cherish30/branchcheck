@@ -8,6 +8,7 @@ import itertools
 import json
 import os
 import subprocess
+import sys
 import tempfile
 import time
 import zipfile
@@ -70,6 +71,10 @@ def dependencies(repo, trees):
                     prefix = package[:len(package) - node.level + 1] if node.level else []
                     root = ".".join(prefix + ([node.module] if node.module else []))
                     names = [root] + [f"{root}.{a.name}".strip(".") for a in node.names]
+                elif isinstance(node, ast.Name) and node.id in {"__import__", "eval", "exec"}:
+                    uncertain.add(path)
+                elif isinstance(node, ast.Attribute) and node.attr == "import_module":
+                    uncertain.add(path)
                 elif isinstance(node, ast.Call):
                     func = node.func
                     if (isinstance(func, ast.Name) and func.id in {"__import__", "eval", "exec"}) or (
@@ -163,12 +168,48 @@ def run_snapshot(repo, tree, command, timeout):
             "output": output[-16000:], "output_truncated": len(output) > 16000}
 
 
-def check_plan(repo, plan, command, timeout):
+def write_json(path, value):
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as output:
+        json.dump(value, output, indent=2)
+        output.write("\n")
+    try:
+        os.replace(output.name, path)
+    finally:
+        Path(output.name).unlink(missing_ok=True)
+
+
+def check_plan(repo, plan, command, timeout, cache=None, cache_tag=None):
+    if cache is not None and not cache_tag:
+        raise ValueError("Persistent cache requires a cache_tag identifying the check environment")
     started = time.monotonic()
     checks = {}
+    environment = hashlib.sha256(json.dumps(dict(os.environ), sort_keys=True).encode()).hexdigest()
+    implementation = hashlib.sha256(Path(__file__).read_bytes()).hexdigest()
+
     def check(tree):
-        if tree not in checks:
-            checks[tree] = run_snapshot(repo, tree, command, timeout)
+        if tree in checks:
+            return checks[tree]
+        entry = None
+        if cache is not None:
+            identity = [str(Path(repo).resolve()),
+                        git(repo, "rev-parse", f"{tree}^{{tree}}").stdout.decode().strip(),
+                        command, timeout, cache_tag, environment, implementation, sys.version]
+            key = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
+            entry = Path(cache) / (key + ".json")
+            try:
+                saved = json.loads(entry.read_text(encoding="utf-8"))
+                if (isinstance(saved, dict) and saved.get("state") == "passed"
+                        and saved.get("exit_code") == 0 and isinstance(saved.get("output"), str)
+                        and isinstance(saved.get("seconds"), (int, float))):
+                    checks[tree] = {**saved, "cached": True, "source_seconds": saved["seconds"], "seconds": 0}
+                    return checks[tree]
+            except (OSError, ValueError):
+                pass
+        checks[tree] = {**run_snapshot(repo, tree, command, timeout), "cached": False}
+        if entry is not None and checks[tree]["state"] == "passed":
+            write_json(entry, checks[tree])
         return checks[tree]
     base = plan["base"]
     check(base)
@@ -200,7 +241,8 @@ def check_plan(repo, plan, command, timeout):
     return {**plan, "command": command, "checks": checks,
             "summary": {"pairs": len(plan["pairs"]),
                         "selected": sum(p["selected"] for p in plan["pairs"]),
-                        "snapshot_runs": len(checks),
+                        "snapshot_runs": sum(not c["cached"] for c in checks.values()),
+                        "cache_hits": sum(c["cached"] for c in checks.values()),
                         "baseline_state": checks[base]["state"],
                         "execution_seconds": round(time.monotonic() - started, 4),
                         "test_seconds": round(sum(c["seconds"] for c in checks.values()), 4)}}
@@ -216,10 +258,14 @@ def main(argv=None):
     parser.add_argument("--timeout", type=float, default=120)
     parser.add_argument("--interval", type=float, default=10)
     parser.add_argument("--output", type=Path)
+    parser.add_argument("--cache", type=Path, help="Opt-in persistent successful-check cache")
+    parser.add_argument("--cache-tag", help="Environment/dependency identity; change when external state changes")
     parser.add_argument("--command", nargs=argparse.REMAINDER)
     args = parser.parse_args(argv)
     if args.timeout <= 0 or args.interval <= 0:
         parser.error("timeout and interval must be positive")
+    if args.cache is not None and not args.cache_tag:
+        parser.error("--cache requires --cache-tag")
     if args.action != "plan" and not args.command:
         parser.error("check/watch require --command followed by executable and arguments")
     previous = None
@@ -229,17 +275,11 @@ def main(argv=None):
             identity = {key: value for key, value in plan.items() if key != "planning_seconds"}
             signature = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
             if signature != previous:
-                report = plan if args.action == "plan" else check_plan(args.repo, plan, args.command, args.timeout)
+                report = plan if args.action == "plan" else check_plan(
+                    args.repo, plan, args.command, args.timeout, args.cache, args.cache_tag)
                 payload = json.dumps(report, indent=2)
                 if args.output:
-                    args.output.parent.mkdir(parents=True, exist_ok=True)
-                    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.output.parent,
-                                                     delete=False) as output:
-                        output.write(payload + "\n")
-                    try:
-                        os.replace(output.name, args.output)
-                    finally:
-                        Path(output.name).unlink(missing_ok=True)
+                    write_json(args.output, report)
                 print(payload, flush=True)
                 previous = signature
             if args.action != "watch":
