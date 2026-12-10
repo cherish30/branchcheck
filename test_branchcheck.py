@@ -3,9 +3,13 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+import contextlib
+import io
 from pathlib import Path
 
-from branchcheck import check_plan, git, make_plan, run_snapshot
+from branchcheck import check_plan, git, main, make_plan, run_snapshot
+from benchmark import cases, seed_case
 from demo import seed
 
 
@@ -60,6 +64,37 @@ class IntegrationTests(unittest.TestCase):
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 1, result.stderr)
         self.assertEqual(json.loads(result.stdout)["summary"]["selected"], 1)
+
+    def test_shared_consumer_regression(self):
+        with tempfile.TemporaryDirectory() as directory:
+            repo = Path(directory)
+            _, initial, a, b, _ = next(cases())
+            seed_case(repo, initial, a, b)
+            plan = make_plan(repo, "main", ["agent-a", "agent-b", "agent-c"], "dependency")
+            self.assertEqual(sum(p["selected"] for p in plan["pairs"]), 1)
+            self.assertTrue(any("shared affected consumers" in reason for reason in plan["pairs"][0]["reasons"]))
+            report = check_plan(repo, plan, self.command, 20)
+            self.assertEqual(report["pairs"][0]["status"], "integration_regression")
+
+    def test_missing_executable_is_execution_error(self):
+        result = run_snapshot(self.repo, "main", [str(self.repo / "missing-command")], 20)
+        self.assertEqual(result["state"], "execution_error")
+
+    def test_watch_ignores_planning_time(self):
+        plans = [{"base": "fixed", "heads": {}, "pairs": [], "planning_seconds": n} for n in (1, 2)]
+        output = io.StringIO()
+        with patch("branchcheck.make_plan", side_effect=plans), patch("branchcheck.check_plan", return_value={"completed": True}) as execute, patch("branchcheck.time.sleep", side_effect=[None, KeyboardInterrupt]), contextlib.redirect_stdout(output):
+            code = main(["watch", "--base", "main", "--refs", "a", "b", "--command", "test"])
+        self.assertEqual(code, 130)
+        execute.assert_called_once()
+        self.assertEqual(json.loads(output.getvalue()), {"completed": True})
+
+    def test_failed_base_cannot_exit_success_when_pairs_are_skipped(self):
+        plan = {"base": "fixed", "heads": {}, "pairs": []}
+        report = {"summary": {"baseline_state": "failed"}, "pairs": [{"status": "skipped"}]}
+        with patch("branchcheck.make_plan", return_value=plan), patch("branchcheck.check_plan", return_value=report), contextlib.redirect_stdout(io.StringIO()):
+            code = main(["check", "--base", "main", "--refs", "a", "b", "--command", "test"])
+        self.assertEqual(code, 1)
 
 
 if __name__ == "__main__":

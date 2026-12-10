@@ -1,0 +1,32 @@
+# Evaluation, 2026-12-11
+
+Synthetic fixture audit on Windows, Python 3.12.6. No live agents or real Git history were used.
+
+Run `python benchmark.py --repeats 2` to reproduce. Full local evidence is in `reports/benchmark.json`; the compact measured data is in `docs/benchmark-results.json`.
+
+| Metric | Dependency selection | Exhaustive pairs |
+| --- | ---: | ---: |
+| Selected pairs | 18 | 48 |
+| Snapshot executions | 62 | 112 |
+| Wall seconds including planning | 40.592 | 62.189 |
+
+Eight scenarios were each repeated twice, alternating policy execution order. Exhaustive checking found 14 regression occurrences. Selection found 12 and missed 2, both repetitions of the intentionally unsupported aliased-runtime-import scenario. Fixture regression recall is 85.7%. The seven other scenario types have no observed misses. All failures are checked against predeclared fixture expectations so a broken fixture cannot silently count as a selector success.
+
+Selected pairs decreased by 62.5%, snapshot executions by 44.6%, and measured wall time by 34.7%. These percentages describe this tiny synthetic suite only. Startup, filesystem and OS-cache noise affect the timings. No production speedup, statistical confidence, general recall guarantee, agent-token reduction or earlier-in-wall-time discovery claim follows from these numbers.
+
+## Iteration
+
+The original implementation selected 0 pairs in the shared-consumer scenario, missing a regression between separately changed sibling modules. The new implementation selects the interacting pair by reverse dependency reachability. This was compared directly against the previous committed implementation.
+
+Reading a single archive per Git snapshot replaces per-file `git show` processes. This optimization has not been separately ablated; the table compares current selection policies, not old and new implementation speed.
+
+Missing executables now produce execution errors. A failed base makes the CLI fail even when all pairs were skipped. Report writes use atomic replacement, and watch identity excludes timing metadata so polling does not rerun checks solely because planning took a different amount of time.
+
+## Related system designs
+
+- Gas Town uses isolated worker workspaces and verification gates in its merge queue. Branchcheck applies pair selection and verification to committed snapshots before integration. https://github.com/gastownhall/gastown
+- Symphony specifies immutable task identity, state reconciliation and observable execution. Branchcheck keeps exact Git identities, separates execution failures from test failures and publishes completed reports atomically. https://github.com/openai/symphony/blob/main/SPEC.md
+
+## Remaining evaluation
+
+Real historical branch combinations, independent projects, higher-order interactions, actual agent runs, long-running checks, and repeated timing measurements on representative workloads remain unverified. All-pairs is an oracle only for pairwise failures detected by the supplied check command. It does not establish semantic correctness or detect failures absent from tests.

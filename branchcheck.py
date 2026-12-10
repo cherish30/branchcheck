@@ -6,6 +6,7 @@ import hashlib
 import io
 import itertools
 import json
+import os
 import subprocess
 import tempfile
 import time
@@ -45,13 +46,14 @@ def dependencies(repo, trees):
     graph = {}
     uncertain = set()
     for tree in sorted(set(trees)):
-        paths = [p for p in files(repo, tree) if p.endswith(".py")]
+        archive = zipfile.ZipFile(io.BytesIO(git(repo, "archive", "--format=zip", tree).stdout))
+        paths = [p for p in archive.namelist() if p.endswith(".py")]
         modules = {}
         for path in paths:
             modules.setdefault(module_name(path), set()).add(path)
         for path in paths:
             edges = graph.setdefault(path, set())
-            source = git(repo, "show", f"{tree}:{path}").stdout
+            source = archive.read(path)
             try:
                 syntax = ast.parse(source)
             except (SyntaxError, ValueError):
@@ -79,6 +81,7 @@ def dependencies(repo, trees):
                     parts = name.split(".")
                     for length in range(1, len(parts) + 1):
                         edges.update(modules.get(".".join(parts[:length]), set()))
+        archive.close()
     return graph, uncertain
 
 
@@ -94,6 +97,7 @@ def reachable(graph, paths):
 
 
 def make_plan(repo, base, refs, policy):
+    started = time.monotonic()
     base = resolve(repo, base)
     heads = {ref: resolve(repo, ref) for ref in refs}
     if len(heads) < 2:
@@ -103,11 +107,16 @@ def make_plan(repo, base, refs, policy):
             raise ValueError("Base must be an ancestor of every ref")
     changes = {ref: changed(repo, base, head) for ref, head in heads.items()}
     graph, uncertain = dependencies(repo, [base, *heads.values()])
+    consumers = {}
+    for path, imports in graph.items():
+        for dependency in imports:
+            consumers.setdefault(dependency, set()).add(path)
     pairs = []
     for left, right in itertools.combinations(heads, 2):
         a, b = changes[left], changes[right]
         overlap = a & b
         imports = (reachable(graph, a) & b) | (reachable(graph, b) & a)
+        shared = (reachable(consumers, a) & reachable(consumers, b)) - a - b
         non_python = {p for p in a | b if not p.endswith(".py")}
         reasons = []
         if policy == "all":
@@ -116,17 +125,20 @@ def make_plan(repo, base, refs, policy):
             reasons.append("overlapping files: " + ", ".join(sorted(overlap)))
         if imports:
             reasons.append("import dependency: " + ", ".join(sorted(imports)))
+        if shared:
+            reasons.append("shared affected consumers: " + ", ".join(sorted(shared)))
         if non_python:
             reasons.append("conservative check for non-Python changes")
         if uncertain:
             reasons.append("conservative check for dynamic imports or unparsed Python")
         pairs.append({"left": left, "right": right, "selected": bool(reasons), "reasons": reasons})
-    return {"base": base, "heads": heads, "policy": policy, "pairs": pairs}
+    return {"base": base, "heads": heads, "policy": policy, "pairs": pairs,
+            "planning_seconds": round(time.monotonic() - started, 4)}
 
 
 def run_snapshot(repo, tree, command, timeout):
-    archive = git(repo, "archive", "--format=zip", tree).stdout
     start = time.monotonic()
+    archive = git(repo, "archive", "--format=zip", tree).stdout
     with tempfile.TemporaryDirectory(prefix="branchcheck-") as directory:
         root = Path(directory).resolve()
         with zipfile.ZipFile(io.BytesIO(archive)) as bundle:
@@ -143,11 +155,16 @@ def run_snapshot(repo, tree, command, timeout):
             code = None
             output = ((error.stdout or b"") + (error.stderr or b"")).decode(errors="replace")
             state = "timeout"
+        except OSError as error:
+            code = None
+            output = str(error)
+            state = "execution_error"
     return {"state": state, "exit_code": code, "seconds": round(time.monotonic() - start, 4),
             "output": output[-16000:], "output_truncated": len(output) > 16000}
 
 
 def check_plan(repo, plan, command, timeout):
+    started = time.monotonic()
     checks = {}
     def check(tree):
         if tree not in checks:
@@ -175,6 +192,8 @@ def check_plan(repo, plan, command, timeout):
             pair["status"] = "inconclusive"
         elif result["state"] == "timeout":
             pair["status"] = "timeout"
+        elif result["state"] == "execution_error":
+            pair["status"] = "execution_error"
         else:
             pair["status"] = "passed" if result["state"] == "passed" else "integration_regression"
         pair["feedback"] = result["output"]
@@ -182,6 +201,8 @@ def check_plan(repo, plan, command, timeout):
             "summary": {"pairs": len(plan["pairs"]),
                         "selected": sum(p["selected"] for p in plan["pairs"]),
                         "snapshot_runs": len(checks),
+                        "baseline_state": checks[base]["state"],
+                        "execution_seconds": round(time.monotonic() - started, 4),
                         "test_seconds": round(sum(c["seconds"] for c in checks.values()), 4)}}
 
 
@@ -205,19 +226,27 @@ def main(argv=None):
     try:
         while True:
             plan = make_plan(args.repo, args.base, args.refs, args.policy)
-            signature = hashlib.sha256(json.dumps(plan, sort_keys=True).encode()).hexdigest()
+            identity = {key: value for key, value in plan.items() if key != "planning_seconds"}
+            signature = hashlib.sha256(json.dumps(identity, sort_keys=True).encode()).hexdigest()
             if signature != previous:
                 report = plan if args.action == "plan" else check_plan(args.repo, plan, args.command, args.timeout)
                 payload = json.dumps(report, indent=2)
                 if args.output:
                     args.output.parent.mkdir(parents=True, exist_ok=True)
-                    args.output.write_text(payload + "\n", encoding="utf-8")
+                    with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=args.output.parent,
+                                                     delete=False) as output:
+                        output.write(payload + "\n")
+                    try:
+                        os.replace(output.name, args.output)
+                    finally:
+                        Path(output.name).unlink(missing_ok=True)
                 print(payload, flush=True)
                 previous = signature
             if args.action != "watch":
-                return int(args.action == "check" and any(
-                    p.get("status") not in {"passed", "skipped"} for p in report["pairs"]
-                ))
+                return int(args.action == "check" and (
+                    report["summary"]["baseline_state"] != "passed" or any(
+                        p.get("status") not in {"passed", "skipped"} for p in report["pairs"]
+                    )))
             time.sleep(args.interval)
     except KeyboardInterrupt:
         return 130

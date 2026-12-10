@@ -37,7 +37,7 @@ Connect Pi, FreeHand, Claude Code or another worker by giving each a branch and 
 
 1. Resolve every ref once per poll and require the base to be an ancestor of each head.
 2. Build a union of Python import graphs from the base and branch snapshots.
-3. Select pairs with overlapping files or transitive import dependencies between their changes. Non-Python changes and recognized dynamic imports or parse failures conservatively select pairs.
+3. Select pairs with overlapping files, transitive import dependencies, or shared affected consumers (including tests). Non-Python changes and recognized dynamic imports or parse failures conservatively select pairs. Import graphs are read from one archive per snapshot to avoid one Git process per file.
 4. Run the base and individual branches, caching identical snapshots within that check.
 5. Use Git's three-way merge against the explicit base, export its tree into a fresh directory, and execute the check there. The working checkout and branch pointers are untouched. Git may write merge objects to its object database.
 
@@ -53,9 +53,20 @@ Connect Pi, FreeHand, Claude Code or another worker by giving each a branch and 
 | `merge_conflict` | Git could not combine the branches |
 | `merge_error` | Git could not execute the merge operation |
 | `timeout` | Combined check exceeded its deadline |
+| `execution_error` | Combined command could not be launched |
 | `skipped` | Selector found no reason to check the pair |
 
-`check` exits 0 when all selected pairs pass, 1 for any non-passing selected pair, and 2 for configuration/tool errors. `watch` continues until interrupted and emits a JSON document on each observed plan change. Output files contain the latest completed report.
+`check` exits 0 when the base and all selected pairs pass, 1 for a failed base or any non-passing selected pair, and 2 for configuration/tool errors. A missing executable is recorded as an execution error, not a test failure. `watch` continues until interrupted and emits a JSON document on each observed plan change. Report files are atomically replaced with the latest completed report.
+
+## Selector audit
+
+```sh
+python benchmark.py --repeats 2 --output reports/benchmark.json
+```
+
+Eight reproducible synthetic scenarios compare selection against exhaustive pair checking. They cover direct/transitive/relative imports, shared consumers, configuration changes, recognized dynamic imports, independent changes, and one intentionally unrecognized aliased dynamic import. Each case has three agent branches. Exhaustive checks establish the expected integration regressions, while selective checks measure misses, selected pairs, snapshot executions, and wall time including planning. Policy order alternates between repetitions. Full reports include immutable Git identities and command evidence.
+
+The aliased dynamic-import case intentionally exposes a selector miss. Passing this audit means observed results match the fixture expectations, including that limitation. It does not mean the selector is complete. The audit uses no real repository history and no live coding agents. Two repetitions are a smoke evaluation, not statistically stable performance evidence. See `docs/evaluation.md` for measured results.
 
 ## Scope
 
@@ -70,6 +81,7 @@ Results and timing are experimental. No performance or novelty claim is made. Th
 - `branchcheck.py` — selection, immutable snapshot checks, CLI and polling
 - `demo.py` — reproducible multi-branch pagination scenario
 - `test_branchcheck.py` — regression, baseline, timeout, merge and CLI checks
+- `benchmark.py` — synthetic recall and execution-cost comparison
 
 MIT licensed.
 

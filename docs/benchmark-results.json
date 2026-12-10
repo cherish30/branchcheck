@@ -1,0 +1,424 @@
+{
+  "kind": "synthetic fixtures, not real repository history or live agents",
+  "repeats": 2,
+  "totals": {
+    "selected": {
+      "dependency": 18,
+      "all": 48
+    },
+    "regressions": 14,
+    "missed": 2,
+    "snapshot_runs": {
+      "dependency": 62,
+      "all": 112
+    },
+    "wall_seconds": {
+      "dependency": 40.592,
+      "all": 62.189
+    }
+  },
+  "platform": "Windows-11-10.0.26300-SP0",
+  "python": "3.12.6",
+  "rows": [
+    {
+      "case": "shared-consumer",
+      "repeat": 0,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "baseline_state": "passed",
+        "execution_seconds": 1.563,
+        "test_seconds": 1.485,
+        "wall_seconds": 2.594
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.765,
+        "test_seconds": 2.514,
+        "wall_seconds": 3.734
+      }
+    },
+    {
+      "case": "direct-import",
+      "repeat": 0,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "baseline_state": "passed",
+        "execution_seconds": 1.469,
+        "test_seconds": 1.391,
+        "wall_seconds": 2.547
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.813,
+        "test_seconds": 2.578,
+        "wall_seconds": 3.813
+      }
+    },
+    {
+      "case": "transitive-import",
+      "repeat": 0,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "baseline_state": "passed",
+        "execution_seconds": 1.516,
+        "test_seconds": 1.438,
+        "wall_seconds": 2.578
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.813,
+        "test_seconds": 2.562,
+        "wall_seconds": 3.813
+      }
+    },
+    {
+      "case": "relative-import",
+      "repeat": 0,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "baseline_state": "passed",
+        "execution_seconds": 1.515,
+        "test_seconds": 1.437,
+        "wall_seconds": 2.609
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.734,
+        "test_seconds": 2.482,
+        "wall_seconds": 3.75
+      }
+    },
+    {
+      "case": "dynamic-import-fallback",
+      "repeat": 0,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.625,
+        "test_seconds": 2.391,
+        "wall_seconds": 3.687
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.687,
+        "test_seconds": 2.436,
+        "wall_seconds": 3.672
+      }
+    },
+    {
+      "case": "config-fallback",
+      "repeat": 0,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 2,
+        "snapshot_runs": 6,
+        "baseline_state": "passed",
+        "execution_seconds": 2.172,
+        "test_seconds": 2.0,
+        "wall_seconds": 3.218
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.593,
+        "test_seconds": 2.359,
+        "wall_seconds": 3.578
+      }
+    },
+    {
+      "case": "independent",
+      "repeat": 0,
+      "known_limit": false,
+      "regressions": 0,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 0,
+        "snapshot_runs": 1,
+        "baseline_state": "passed",
+        "execution_seconds": 0.359,
+        "test_seconds": 0.359,
+        "wall_seconds": 1.391
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.734,
+        "test_seconds": 2.469,
+        "wall_seconds": 3.75
+      }
+    },
+    {
+      "case": "aliased-runtime-import-known-limit",
+      "repeat": 0,
+      "known_limit": true,
+      "regressions": 1,
+      "missed": 1,
+      "dependency": {
+        "pairs": 3,
+        "selected": 0,
+        "snapshot_runs": 1,
+        "baseline_state": "passed",
+        "execution_seconds": 0.406,
+        "test_seconds": 0.406,
+        "wall_seconds": 1.547
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.922,
+        "test_seconds": 2.593,
+        "wall_seconds": 3.985
+      }
+    },
+    {
+      "case": "shared-consumer",
+      "repeat": 1,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "baseline_state": "passed",
+        "execution_seconds": 1.578,
+        "test_seconds": 1.5,
+        "wall_seconds": 2.563
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 3.015,
+        "test_seconds": 2.765,
+        "wall_seconds": 4.093
+      }
+    },
+    {
+      "case": "direct-import",
+      "repeat": 1,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "baseline_state": "passed",
+        "execution_seconds": 1.5,
+        "test_seconds": 1.422,
+        "wall_seconds": 2.515
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.813,
+        "test_seconds": 2.547,
+        "wall_seconds": 3.829
+      }
+    },
+    {
+      "case": "transitive-import",
+      "repeat": 1,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "baseline_state": "passed",
+        "execution_seconds": 1.687,
+        "test_seconds": 1.608,
+        "wall_seconds": 2.937
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 3.078,
+        "test_seconds": 2.829,
+        "wall_seconds": 4.203
+      }
+    },
+    {
+      "case": "relative-import",
+      "repeat": 1,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 1,
+        "snapshot_runs": 4,
+        "baseline_state": "passed",
+        "execution_seconds": 1.532,
+        "test_seconds": 1.47,
+        "wall_seconds": 2.579
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.984,
+        "test_seconds": 2.719,
+        "wall_seconds": 4.515
+      }
+    },
+    {
+      "case": "dynamic-import-fallback",
+      "repeat": 1,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.828,
+        "test_seconds": 2.61,
+        "wall_seconds": 3.843
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.86,
+        "test_seconds": 2.61,
+        "wall_seconds": 3.954
+      }
+    },
+    {
+      "case": "config-fallback",
+      "repeat": 1,
+      "known_limit": false,
+      "regressions": 1,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 2,
+        "snapshot_runs": 6,
+        "baseline_state": "passed",
+        "execution_seconds": 2.313,
+        "test_seconds": 2.156,
+        "wall_seconds": 3.297
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.734,
+        "test_seconds": 2.454,
+        "wall_seconds": 3.875
+      }
+    },
+    {
+      "case": "independent",
+      "repeat": 1,
+      "known_limit": false,
+      "regressions": 0,
+      "missed": 0,
+      "dependency": {
+        "pairs": 3,
+        "selected": 0,
+        "snapshot_runs": 1,
+        "baseline_state": "passed",
+        "execution_seconds": 0.343,
+        "test_seconds": 0.343,
+        "wall_seconds": 1.359
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.703,
+        "test_seconds": 2.469,
+        "wall_seconds": 3.781
+      }
+    },
+    {
+      "case": "aliased-runtime-import-known-limit",
+      "repeat": 1,
+      "known_limit": true,
+      "regressions": 1,
+      "missed": 1,
+      "dependency": {
+        "pairs": 3,
+        "selected": 0,
+        "snapshot_runs": 1,
+        "baseline_state": "passed",
+        "execution_seconds": 0.344,
+        "test_seconds": 0.344,
+        "wall_seconds": 1.328
+      },
+      "all": {
+        "pairs": 3,
+        "selected": 3,
+        "snapshot_runs": 7,
+        "baseline_state": "passed",
+        "execution_seconds": 2.688,
+        "test_seconds": 2.453,
+        "wall_seconds": 3.844
+      }
+    }
+  ]
+}
