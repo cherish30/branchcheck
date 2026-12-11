@@ -97,6 +97,8 @@ The aliased dynamic-import case exposed a miss in the first selector audit and n
 
 This is an experimental pre-merge verifier. Static imports are an approximation. Plugins, reflection, shared databases, runtime wiring and three-way interactions can escape pair selection. A skipped pair has not been proven compatible. Full integration CI is still needed. The current graph assumes conventional Python modules, optionally under `src/`.
 
+See [the 2026 related-system comparison](docs/landscape-2026.md) for overlap with Nerveplane/NP-Bench, Gas Town, Harness, FreeHand and Pi, and for the evaluation baselines this project still needs.
+
 Only committed tracked files are exported. Submodules, Git LFS materialization, executable file modes, symlinks and external services are not recreated by the ZIP snapshot exporter. Check environments must already have dependencies installed. Test commands execute with your user permissions and network access; snapshots are workspace isolation, not a security sandbox. Use trusted repositories and an external container/VM when appropriate. A timeout stops the direct command; arbitrary child-process trees are not yet supervised.
 
 Results and timing are experimental. No performance or novelty claim is made. The project borrows the small CLI surface of Pi, isolated execution and merge verification from Gas Town, and task orchestration concepts from Symphony.
