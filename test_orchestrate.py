@@ -196,6 +196,27 @@ class OrchestrationTests(unittest.TestCase):
                 self.assertEqual(kwargs["env"]["PYTHONDONTWRITEBYTECODE"], "1")
                 self.assertEqual(result["exit_code"], 0)
 
+    def test_deepseek_reasoning_request_is_configured(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "src/freehand").mkdir(parents=True)
+            (root / "src/freehand/__main__.py").touch()
+            git(root, "init", "-q")
+            git(root, "add", ".")
+            git(root, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                "commit", "-qm", "source")
+            directory = root / "worker"
+            directory.mkdir()
+            env = {"OPENROUTER_API_KEY": "test-only-secret", "OPENROUTER_MODEL": "deepseek/test",
+                   "OPENROUTER_REASONING_ENABLED": "true"}
+            worker = FreeHand(root, env, 1)
+            with patch("orchestrate.subprocess.Popen") as popen:
+                popen.return_value.returncode = 0
+                worker(directory, "task", False)
+            config = json.loads((root / "freehand-home/worker/config.json").read_text())
+            self.assertEqual(config["request_extra"], {"reasoning": {"enabled": True}})
+            self.assertNotIn("max_output_tokens", config)
+
 
 if __name__ == "__main__":
     unittest.main()

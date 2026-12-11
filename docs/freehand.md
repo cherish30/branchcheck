@@ -33,7 +33,7 @@ OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 
 Use an actual OpenRouter model ID with tool calling support. `.env` is ignored by Git and is read as literal assignments, without shell expansion. Its values are passed to worker subprocesses, never written into task specifications or command arguments. The coordinator does not export them to the verifier environment. FreeHand tools inherit the worker environment; this is not a secret isolation boundary. Event logs, model sessions, source patches and test output remain private under the run directory; do not publish them without review. Run only on trusted code with suitable process/container isolation.
 
-The current local `.env` uses `meta/muse-ember-1.1:free`; the coordinator requests medium reasoning with a 2000-token output cap.
+The current local `.env` uses `deepseek/deepseek-v4.1-flash-1017`. Set `OPENROUTER_REASONING_ENABLED=true` to pass OpenRouter `reasoning.enabled=true` through FreeHand's chat provider. The coordinator does not impose a fixed output-token cap.
 
 ### Windows loopback proxy from WSL
 
