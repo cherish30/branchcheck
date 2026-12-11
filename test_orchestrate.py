@@ -3,6 +3,7 @@ import os
 from pathlib import Path
 import sys
 import tempfile
+import threading
 import unittest
 from unittest.mock import patch
 
@@ -71,6 +72,64 @@ class OrchestrationTests(unittest.TestCase):
             self.assertIn(("client", True, True), calls)
             self.assertEqual(result["final"]["state"], "passed")
             self.assertEqual(len(result["workers"]), 5)
+
+    def test_checkpoint_detected_before_peer_finishes(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo = root / "project"
+            repo.mkdir()
+            seed(repo)
+            both_committed = threading.Barrier(2)
+            release = threading.Event()
+            observed = []
+
+            class Worker:
+                supports_checkpoints = True
+
+                def __call__(self, directory, prompt, resume, on_checkpoint):
+                    name = directory.name
+                    file = "api.py" if name == "api" else "client.py"
+                    source = "def cursor():\n    return ''\n" if name == "api" else (
+                        "from api import cursor\n\ndef has_next():\n    return cursor() is not None\n")
+                    (directory / file).write_text(source)
+                    git(directory, "add", file)
+                    git(directory, "-c", "user.name=Test", "-c", "user.email=test@example.invalid",
+                        "commit", "-qm", "checkpoint")
+                    both_committed.wait(timeout=10)
+                    on_checkpoint()
+                    if name == "client":
+                        release.wait(timeout=10)
+                    return {"exit_code": 0}
+
+            spec = {"command": [sys.executable, "-B", "-m", "unittest", "discover", "-v"],
+                    "workers": [{"name": n, "steps": ["change"]} for n in ("api", "client")]}
+
+            def execute():
+                try:
+                    observed.append(run(repo, "main", spec, root / "run", Worker(), repair_rounds=0))
+                finally:
+                    release.set()
+
+            thread = threading.Thread(target=execute)
+            thread.start()
+            try:
+                deadline = __import__("time").monotonic() + 10
+                while __import__("time").monotonic() < deadline:
+                    report_path = root / "run/run.json"
+                    if report_path.exists():
+                        report = json.loads(report_path.read_text())
+                        if any(s["stage"] == "checkpoint" for s in report.get("stages", [])):
+                            self.assertTrue(thread.is_alive())
+                            self.assertEqual(report["stages"][0]["check"]["pairs"][0]["status"],
+                                             "integration_regression")
+                            break
+                    __import__("time").sleep(.05)
+                else:
+                    self.fail("No early checkpoint report")
+            finally:
+                release.set()
+                thread.join(timeout=20)
+            self.assertEqual(observed[0]["state"], "repair_budget_exhausted")
 
     def test_final_only_defers_feedback(self):
         with tempfile.TemporaryDirectory() as tmp:

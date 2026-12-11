@@ -10,6 +10,7 @@ import signal
 import subprocess
 import sys
 import time
+import threading
 
 from branchcheck import check_plan, git, make_plan, resolve, run_snapshot, write_json
 
@@ -43,7 +44,7 @@ class FreeHand:
         if not env.get("OPENROUTER_API_KEY") or not env.get("OPENROUTER_MODEL"):
             raise ValueError("Set OPENROUTER_API_KEY and OPENROUTER_MODEL in the local .env")
 
-    def __call__(self, directory, prompt, resume):
+    def __call__(self, directory, prompt, resume, on_checkpoint=None):
         env = dict(self.env)
         env["PYTHONPATH"] = str(self.source / "src")
         env["PYTHONDONTWRITEBYTECODE"] = "1"
@@ -66,9 +67,27 @@ class FreeHand:
         log = home / f"events-{time.time_ns()}.jsonl"
         with log.open("wb") as output:
             process = subprocess.Popen(command, cwd=directory, env=env, stdin=subprocess.PIPE,
-                                       stdout=output, stderr=output, start_new_session=os.name != "nt")
+                                       stdout=subprocess.PIPE, stderr=output,
+                                       start_new_session=os.name != "nt")
+            process.stdin.write(prompt.encode())
+            process.stdin.close()
+            failure = []
+
+            def read_events():
+                for line in process.stdout:
+                    output.write(line)
+                    output.flush()
+                    try:
+                        event = json.loads(line)
+                        if on_checkpoint and event.get("type") == "tool_end":
+                            on_checkpoint()
+                    except (ValueError, OSError) as error:
+                        failure.append(error)
+
+            reader = threading.Thread(target=read_events, daemon=True)
+            reader.start()
             try:
-                process.communicate(prompt.encode(), timeout=self.timeout)
+                process.wait(timeout=self.timeout)
             except (subprocess.TimeoutExpired, KeyboardInterrupt):
                 if os.name == "nt":
                     subprocess.run(["taskkill", "/PID", str(process.pid), "/T", "/F"], capture_output=True)
@@ -79,6 +98,9 @@ class FreeHand:
                         pass
                 process.wait()
                 raise
+            reader.join(timeout=5)
+            if failure:
+                raise failure[0]
         return {"exit_code": process.returncode, "seconds": time.monotonic() - started,
                 "log": str(log)}
 
@@ -115,10 +137,28 @@ def run(repo, base, spec, output, worker_call, *, repair_rounds=2, check_timeout
               "freehand_revision": getattr(worker_call, "revision", None),
               "task_spec": spec, "repair_rounds": repair_rounds}
     started = time.monotonic()
+    verification_lock = threading.Lock()
+    seen = {}
 
     def save():
         report["seconds"] = time.monotonic() - started
         write_json(output / "run.json", report)
+
+    def checkpoint(name):
+        if mode == "final-only":
+            return
+        with verification_lock:
+            head = resolve(directories[name], "HEAD")
+            if seen.get(name) == head:
+                return
+            seen[name] = head
+            if sum(resolve(directories[n], "HEAD") != base for n in names) < 2:
+                return
+            check = verify("all" if mode == "all-early" else "dependency")
+            check["observed_seconds"] = round(time.monotonic() - started, 4)
+            report["stages"].append({"stage": "checkpoint", "worker": name, "check": check})
+            feedback(check)  # Record a detection; delivery uses the current heads after the turn.
+            save()
 
     def invoke(name, prompt, resume):
         directory = directories[name]
@@ -126,7 +166,10 @@ def run(repo, base, spec, output, worker_call, *, repair_rounds=2, check_timeout
         prompt += ("\nWork only in this checkout, keep the current branch and preserve the base history. "
                    "Do not push or merge other branches. Commit this checkpoint before returning. "
                    "Preserve existing tests and the requested behavior; do not weaken tests to pass.")
-        result = worker_call(directory, prompt, resume)
+        if isinstance(worker_call, FreeHand) or getattr(worker_call, "supports_checkpoints", False):
+            result = worker_call(directory, prompt, resume, lambda: checkpoint(name))
+        else:
+            result = worker_call(directory, prompt, resume)
         if result["exit_code"]:
             raise RuntimeError(f"Worker {name} failed; inspect its local event log")
         if git(directory, "status", "--porcelain").stdout.strip():
@@ -197,7 +240,7 @@ def run(repo, base, spec, output, worker_call, *, repair_rounds=2, check_timeout
                 save()
                 continue
             for attempt in range(repair_rounds + 1):
-                check = verify("all" if final_stage else "dependency")
+                check = verify("all" if final_stage or mode == "all-early" else "dependency")
                 report["stages"].append({"stage": stage, "attempt": attempt, "check": check})
                 save()
                 messages = feedback(check)
@@ -247,7 +290,7 @@ def main(argv=None):
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--freehand-source", type=Path, required=True)
     parser.add_argument("--env-file", type=Path, default=Path(".env"))
-    parser.add_argument("--mode", choices=["early", "final-only"], default="early")
+    parser.add_argument("--mode", choices=["early", "all-early", "final-only"], default="early")
     parser.add_argument("--repair-rounds", type=int, default=2)
     parser.add_argument("--agent-timeout", type=float, default=600)
     parser.add_argument("--check-timeout", type=float, default=120)

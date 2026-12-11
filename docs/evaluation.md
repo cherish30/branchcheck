@@ -1,5 +1,13 @@
 # Evaluation, 2026-12-11
 
+## Checkpoint iteration
+
+The FreeHand adapter now reads headless JSON events and checks committed HEADs after tool calls. An offline synchronization test proves that the A+B integration regression is recorded while the client worker remains active. The agent receives feedback after its current turn ends, because a second process must not edit the same checkout concurrently. The stage-end check still revalidates current heads, so a checkpoint alert does not substitute for final validation.
+
+`python experiments.py` replays the same three scripted pagination commits under final-only, all-pairs early, and dependency-selected early policies. In one run the first alerts occurred at 11.454 s, 9.391 s, and 8.422 s respectively. Selected pair checks were 3, 9, and 5. Snapshot executions were 7, 9, and 9. Each policy found the one known regression. Timing is dominated by tiny local tests and scheduling noise. Early checks executed more snapshots than final-only in this case. The script saves raw rows to the ignored `reports/three-policy-results.json`; these values are a smoke comparison, not a speedup estimate.
+
+A controlled live repair run used scripted A/B commits, then sent the failing combination to FreeHand with `meta/muse-ember-1.1:free`. FreeHand changed the client condition and its local test passed. OpenRouter returned HTTP 429 before FreeHand committed, including on a later resume attempt. The coordinator correctly marked the run as an error. Autonomous committed repair and final integration have therefore not yet been demonstrated with this model.
+
 ## Current iteration: conservative import handling and persistent reuse
 
 Twelve regression tests and the demo passed. The eight synthetic selector scenarios ran twice each. All 14 regression occurrences were found, with zero observed misses. Selection checked 24 of 48 pairs and executed 74 instead of 112 snapshots (33.9% fewer executions). The earlier aliased `__import__` case is now conservatively selected by detecting references to dynamic-loading primitives, including references assigned to variables. This improves fixture recall at the cost of checking more pairs. Arbitrary indirect loading, hidden configuration and higher-order interactions remain outside the completeness guarantee.

@@ -8,7 +8,9 @@ The verifier has no runtime dependencies and needs no model API. It watches comm
 
 See [source setup and OpenRouter configuration](docs/freehand.md). `branchcheck-run` assigns checkpoint tasks to isolated clones, runs FreeHand workers concurrently, checks their committed snapshots, and resumes a designated worker with failure evidence and peer diffs. Repair rounds are bounded. The final gate checks all pairs and the full combined snapshot. The source project is not modified or pushed.
 
-This is checkpoint-barrier coordination, not live interruption of a running agent. Offline scripted-worker tests exercise feedback and repair; real FreeHand/OpenRouter quality, token cost and speed have not yet been evaluated. `--mode final-only` provides a deferred-validation comparison with the same task stages.
+Checkpoint checks run while other agents may still be active. Feedback reaches an agent after its current turn ends. Offline scripted-worker tests exercise feedback and repair; real FreeHand/OpenRouter repair quality, token cost and speed remain under evaluation. `--mode final-only` provides a deferred-validation comparison with the same task stages.
+
+The coordinator can now observe a committed HEAD after each FreeHand tool event and start a pair check while other workers are active. A current-head check at the stage boundary determines what feedback to deliver after the worker turn ends. Use `--mode all-early` for an all-pairs checkpoint comparison, or `python experiments.py` for a fixed scripted three-policy smoke comparison. See `docs/evaluation.md` for outcomes and limits.
 
 ## Try the demo
 
