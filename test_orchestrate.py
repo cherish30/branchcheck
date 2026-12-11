@@ -134,6 +134,7 @@ class OrchestrationTests(unittest.TestCase):
                 self.assertNotIn("test-only-secret", str(args))
                 self.assertIn("-c", args[0])
                 self.assertEqual(kwargs["env"]["OPENROUTER_API_KEY"], "test-only-secret")
+                self.assertEqual(kwargs["env"]["PYTHONDONTWRITEBYTECODE"], "1")
                 self.assertEqual(result["exit_code"], 0)
 
 

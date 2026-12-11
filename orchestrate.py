@@ -46,6 +46,7 @@ class FreeHand:
     def __call__(self, directory, prompt, resume):
         env = dict(self.env)
         env["PYTHONPATH"] = str(self.source / "src")
+        env["PYTHONDONTWRITEBYTECODE"] = "1"
         # A run-local home avoids resuming unrelated sessions or stored credentials.
         env["FREEHAND_HOME"] = str(directory.parent / "freehand-home" / directory.name)
         home = Path(env["FREEHAND_HOME"])

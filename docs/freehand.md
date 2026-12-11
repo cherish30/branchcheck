@@ -33,7 +33,22 @@ OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 
 Use an actual OpenRouter model ID with tool calling support. `.env` is ignored by Git and is read as literal assignments, without shell expansion. Its values are passed to worker subprocesses, never written into task specifications or command arguments. The coordinator does not export them to the verifier environment. FreeHand tools inherit the worker environment; this is not a secret isolation boundary. Event logs, model sessions, source patches and test output remain private under the run directory; do not publish them without review. Run only on trusted code with suitable process/container isolation.
 
-The current local `.env` uses `meta/muse-ember-1.1:free`; the coordinator requests medium reasoning with a 2000-token output cap. On 2026-12-11, direct API smoke requests from this machine returned 502, then a 403 response identifying Meta regional unavailability and temporary Google provider rate limiting. The model's live agent path remains unverified until a request succeeds.
+The current local `.env` uses `meta/muse-ember-1.1:free`; the coordinator requests medium reasoning with a 2000-token output cap.
+
+### Windows loopback proxy from WSL
+
+This machine has an HTTP proxy on Windows `127.0.0.1:7897`. WSL2's `127.0.0.1` is separate and cannot reach that listener. The small TCP bridge in `scripts/wsl_proxy_bridge.py` binds only the Windows WSL vEthernet IPv4 address and forwards to Windows loopback port 7897. In PowerShell, find that address with `Get-NetIPAddress -AddressFamily IPv4`, then start the bridge in a hidden window:
+
+```powershell
+$bridgeAddress = '172.18.208.1' # replace after WSL networking changes
+Start-Process -FilePath 'D:\Codes\PycharmProjects\pythonProject2\Scripts\python.exe' `
+  -ArgumentList @('D:\AI\cv\branchcheck\scripts\wsl_proxy_bridge.py', '--listen', $bridgeAddress, '--port', '7898') `
+  -WindowStyle Hidden
+```
+
+Add `HTTPS_PROXY`, `HTTP_PROXY` and `ALL_PROXY` with value `http://<windows-wsl-address>:7898` to the ignored `.env`. These variables are inherited by FreeHand. The bridge is a local forwarding process, not an authentication layer; bind it only to the WSL vEthernet interface. If Windows/WSL network addresses change, restart it with the new address. Stop it when finished if you do not need it running.
+
+On 2026-12-11, direct WSL requests returned 502/403, while Windows and WSL requests via this bridge returned HTTP 200. A real FreeHand smoke task then created and committed the requested file in 12.6 seconds. A second live run had two FreeHand workers commit separate files concurrently; pair verification and final combined verification passed. The first two-worker attempt exposed an untracked `__pycache__` left by an agent's Python self-check; FreeHand workers now inherit `PYTHONDONTWRITEBYTECODE=1`, and the rerun passed. These small tasks verify the execution path, not early-warning performance or savings.
 
 ## Small initial run
 
