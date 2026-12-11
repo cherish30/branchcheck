@@ -51,6 +51,8 @@ class FreeHand:
         home = Path(env["FREEHAND_HOME"])
         home.mkdir(parents=True, exist_ok=True)
         write_json(home / "config.json", {"provider": "openai-chat", "auth": "api_key",
+                   "reasoning_effort": "medium", "max_output_tokens": 2000,
+                   "request_extra": {"reasoning": {"effort": "medium"}},
                    "unbounded_connection_retries": False, "retry_budget_s": 60, "max_turns": 40})
         command = [sys.executable, "-m", "freehand", "--provider", "openai-chat",
                    "--api-base", env.get("OPENROUTER_BASE_URL", "https://openrouter.ai/api/v1"),

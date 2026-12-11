@@ -33,6 +33,8 @@ OPENROUTER_BASE_URL=https://openrouter.ai/api/v1
 
 Use an actual OpenRouter model ID with tool calling support. `.env` is ignored by Git and is read as literal assignments, without shell expansion. Its values are passed to worker subprocesses, never written into task specifications or command arguments. The coordinator does not export them to the verifier environment. FreeHand tools inherit the worker environment; this is not a secret isolation boundary. Event logs, model sessions, source patches and test output remain private under the run directory; do not publish them without review. Run only on trusted code with suitable process/container isolation.
 
+The current local `.env` uses `meta/muse-ember-1.1:free`; the coordinator requests medium reasoning with a 2000-token output cap. On 2026-12-11, direct API smoke requests from this machine returned 502, then a 403 response identifying Meta regional unavailability and temporary Google provider rate limiting. The model's live agent path remains unverified until a request succeeds.
+
 ## Small initial run
 
 Create a disposable pagination fixture (the included tasks are specific to this fixture):
