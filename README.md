@@ -2,7 +2,13 @@
 
 Early integration checks for parallel coding agents. Catch branches that pass alone and fail together, before they reach the merge queue.
 
-Three commands, no runtime dependencies, no model API. Agents keep working on their own branches. Branchcheck watches committed snapshots, selects potentially interacting pairs, merges them into temporary snapshots, runs your checks, and returns JSON feedback.
+The verifier has no runtime dependencies and needs no model API. It watches committed snapshots, selects potentially interacting pairs, merges them into temporary snapshots, runs your checks, and returns JSON feedback. The optional FreeHand coordinator runs parallel workers from a local FreeHand source checkout and sends failures back for repair; that path requires FreeHand's dependencies and a model API.
+
+## Parallel FreeHand prototype
+
+See [source setup and OpenRouter configuration](docs/freehand.md). `branchcheck-run` assigns checkpoint tasks to isolated clones, runs FreeHand workers concurrently, checks their committed snapshots, and resumes a designated worker with failure evidence and peer diffs. Repair rounds are bounded. The final gate checks all pairs and the full combined snapshot. The source project is not modified or pushed.
+
+This is checkpoint-barrier coordination, not live interruption of a running agent. Offline scripted-worker tests exercise feedback and repair; real FreeHand/OpenRouter quality, token cost and speed have not yet been evaluated. `--mode final-only` provides a deferred-validation comparison with the same task stages.
 
 ## Try the demo
 
@@ -31,7 +37,7 @@ branchcheck watch --repo /path/to/project --base main --refs agent/api agent/cli
 
 Put `--command` last. Everything after it is the executable and its arguments, passed without shell interpolation. For shell syntax, explicitly use your shell as the executable. The executable must be available on PATH or supplied as an absolute path.
 
-Connect Pi, FreeHand, Claude Code or another worker by giving each a branch and asking it to commit meaningful checkpoints. `watch` polls the refs. Each result records the exact base/head hashes, merged tree, selection reasons, exit codes, timings and bounded command output. A worker or coordinator can read the report as tool feedback. Branchcheck does not launch workers itself.
+Connect Pi, FreeHand, Claude Code or another worker by giving each a branch and asking it to commit meaningful checkpoints. `watch` polls the refs. Each result records the exact base/head hashes, merged tree, selection reasons, exit codes, timings and bounded command output. The verifier commands do not launch workers; the separate `branchcheck-run` command launches FreeHand from source.
 
 ## Selection and execution
 

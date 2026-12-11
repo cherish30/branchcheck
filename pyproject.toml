@@ -11,6 +11,7 @@ license = {text = "MIT"}
 
 [project.scripts]
 branchcheck = "branchcheck:main"
+branchcheck-run = "orchestrate:main"
 
 [tool.setuptools]
-py-modules = ["branchcheck"]
+py-modules = ["branchcheck", "orchestrate"]

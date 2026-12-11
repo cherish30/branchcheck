@@ -1,0 +1,19 @@
+{
+  "command": ["python", "-m", "unittest", "discover", "-v"],
+  "workers": [
+    {
+      "name": "api",
+      "steps": [
+        "In api.py, change the end-of-pagination cursor from None to an empty string. Preserve the pagination contract. Commit your checkpoint.",
+        "Review and document the cursor API contract in api.py, including terminal cursor values. Preserve compatibility. Commit your checkpoint."
+      ]
+    },
+    {
+      "name": "client",
+      "steps": [
+        "In client.py, implement explicit handling of the current API's terminal cursor instead of generic truthiness. Preserve the pagination contract. Commit your checkpoint.",
+        "Review client.py for cursor edge cases and document the supported terminal values. Preserve compatibility. Commit your checkpoint."
+      ]
+    }
+  ]
+}
