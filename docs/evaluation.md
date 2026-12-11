@@ -1,5 +1,9 @@
 # Evaluation, 2026-12-11
 
+## External benchmark smoke probe
+
+Two CooperBench Jinja gold-patch pairs were materialized as separate commits and tested in a disposable Docker container. Base, each feature with its own tests, and the clean merge with each feature's tests all passed. These are external negative examples; no Agent-generated patch, integration regression, early warning or repair was measured. The D-drive reports, environment notes and reproduction command are in [benchmark selection](benchmarks-2026.md).
+
 ## Checkpoint iteration
 
 ### Nonblocking verification
