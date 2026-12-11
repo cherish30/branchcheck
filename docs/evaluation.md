@@ -2,6 +2,12 @@
 
 ## Checkpoint iteration
 
+### Nonblocking verification
+
+The FreeHand event reader now queues a commit hash without running tests. One verifier thread checks the current pair snapshot and discards a result when either head changes before completion. A check of the same head tuple is reused. The stage boundary still checks current heads before feedback. A JSONL timeline records observation, check start, regression detection, feedback readiness and delivery, worker start and finish. Delayed-check synchronization tests prove an unrelated worker can progress while verification is held, and an old failed snapshot cannot be delivered after a newer commit.
+
+In a live controlled run using DeepSeek, scripted worker commits were observed at 5.86 and 5.88 seconds, validation began at 6.03 seconds, the first regression was recorded at 12.19 seconds, and repair feedback was delivered at 20.61 seconds. FreeHand committed the fix and the combined snapshot passed at 56.43 seconds. Both scripted worker turns had ended by 6.36 seconds in this particular run, so it does not demonstrate an alert before the agents finish their turns. The synchronization test establishes that the implementation can check while another worker is active. This run preceded the duplicate-head reuse change.
+
 The FreeHand adapter now reads headless JSON events and checks committed HEADs after tool calls. An offline synchronization test proves that the A+B integration regression is recorded while the client worker remains active. The agent receives feedback after its current turn ends, because a second process must not edit the same checkout concurrently. The stage-end check still revalidates current heads, so a checkpoint alert does not substitute for final validation.
 
 `python experiments.py` replays the same three scripted pagination commits under final-only, all-pairs early, and dependency-selected early policies. In one run the first alerts occurred at 11.454 s, 9.391 s, and 8.422 s respectively. Selected pair checks were 3, 9, and 5. Snapshot executions were 7, 9, and 9. Each policy found the one known regression. Timing is dominated by tiny local tests and scheduling noise. Early checks executed more snapshots than final-only in this case. The script saves raw rows to the ignored `reports/three-policy-results.json`; these values are a smoke comparison, not a speedup estimate.

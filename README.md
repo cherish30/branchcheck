@@ -11,6 +11,7 @@ See [source setup and OpenRouter configuration](docs/freehand.md). `branchcheck-
 Checkpoint checks run while other agents may still be active. Feedback reaches an agent after its current turn ends. Offline scripted-worker tests exercise feedback and repair; real FreeHand/OpenRouter repair quality, token cost and speed remain under evaluation. `--mode final-only` provides a deferred-validation comparison with the same task stages.
 
 The coordinator can now observe a committed HEAD after each FreeHand tool event and start a pair check while other workers are active. A current-head check at the stage boundary determines what feedback to deliver after the worker turn ends. Use `--mode all-early` for an all-pairs checkpoint comparison, or `python experiments.py` for a fixed scripted three-policy smoke comparison. See `docs/evaluation.md` for outcomes and limits.
+Checkpoint observation only queues work. A separate verifier runs checks and discards results if either branch advances before they finish. `events.jsonl` records relative times for observation, checking, detection and feedback. Repeated events for the same heads reuse one result.
 
 ## Try the demo
 
